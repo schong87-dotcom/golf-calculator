@@ -46,7 +46,7 @@ create policy "own current_meeting" on current_meeting
   with check (auth.uid() = user_id);
 
 -- 저장된 모임 히스토리
-create table if not exists meetings (
+create table if not exists golf_meetings (
   id           uuid default gen_random_uuid() primary key,
   user_id      uuid references auth.users on delete cascade not null,
   meeting_date text,
@@ -56,10 +56,10 @@ create table if not exists meetings (
   saved_at     timestamptz not null default now()
 );
 
-alter table meetings enable row level security;
+alter table golf_meetings enable row level security;
 
-create policy "own meetings" on meetings
+create policy "own meetings" on golf_meetings
   for all using (auth.uid() = user_id)
   with check (auth.uid() = user_id);
 
-create index if not exists meetings_user_saved on meetings (user_id, saved_at desc);
+create index if not exists golf_meetings_user_saved on golf_meetings (user_id, saved_at desc);

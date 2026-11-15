@@ -67,7 +67,7 @@ const CORS = {
 // anonymousEnabled=false 면 Supabase에서 익명 로그인이 꺼져 있을 때의 응답을 돌려준다.
 export async function mockSupabase(page, { anonymousEnabled = true } = {}) {
   const db = {
-    current_round: [], rounds: [], current_meeting: [], meetings: [], game_records: [],
+    current_round: [], rounds: [], current_meeting: [], golf_meetings: [], game_records: [],
     signups: 0, logouts: 0,
   };
   const users = { [USER.id]: USER, [GUEST.id]: GUEST };

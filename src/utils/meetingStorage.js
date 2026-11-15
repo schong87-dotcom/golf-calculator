@@ -66,7 +66,7 @@ export async function saveMeetingToHistory(meeting) {
 
   if (meeting.dbId) {
     const { data } = await supabase
-      .from('meetings')
+      .from('golf_meetings')
       .update(payload)
       .eq('id', meeting.dbId)
       .eq('user_id', user.id)
@@ -74,13 +74,13 @@ export async function saveMeetingToHistory(meeting) {
     if (data?.length) return data[0].id
   }
 
-  const { data } = await supabase.from('meetings').insert(payload).select()
+  const { data } = await supabase.from('golf_meetings').insert(payload).select()
   return data?.[0]?.id
 }
 
 export async function getSavedMeetings() {
   const { data } = await supabase
-    .from('meetings')
+    .from('golf_meetings')
     .select('*')
     .order('saved_at', { ascending: false })
     .limit(20)
@@ -96,5 +96,5 @@ export async function getSavedMeetings() {
 }
 
 export async function deleteMeetingFromHistory(dbId) {
-  await supabase.from('meetings').delete().eq('id', dbId)
+  await supabase.from('golf_meetings').delete().eq('id', dbId)
 }

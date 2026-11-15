@@ -164,7 +164,7 @@ test('같은 이름이 있으면 경고하고 계산 버튼이 막힌다', async
   await expect(calcButton(page)).not.toHaveClass(/disabled/);
 });
 
-test('저장하면 meetings에 한 건 남고, 저장 목록에서 다시 불러온다', async ({ page }) => {
+test('저장하면 golf_meetings에 한 건 남고, 저장 목록에서 다시 불러온다', async ({ page }) => {
   await openMeeting(page);
   await page.getByPlaceholder('예: 9월 동창회').fill('9월 동창회');
   await page.locator('input[type="date"]').fill('2026-09-24');
@@ -172,14 +172,14 @@ test('저장하면 meetings에 한 건 남고, 저장 목록에서 다시 불러
   await fillItem(page, 0, { name: '1차 저녁', amount: 100000, payers: ['김민수'] });
 
   await page.locator('.btn-save-bottom').click();
-  await expect.poll(() => db.meetings.length).toBe(1);
-  expect(db.meetings[0]).toMatchObject({
+  await expect.poll(() => db.golf_meetings.length).toBe(1);
+  expect(db.golf_meetings[0]).toMatchObject({
     user_id: USER.id,
     title: '9월 동창회',
     meeting_date: '2026-09-24',
     participants: ['김민수', '이서연', '박지훈', '최유진', '정다은'],
   });
-  expect(db.meetings[0].items[0]).toMatchObject({ name: '1차 저녁', amount: 100000, payers: ['김민수'] });
+  expect(db.golf_meetings[0].items[0]).toMatchObject({ name: '1차 저녁', amount: 100000, payers: ['김민수'] });
 
   await page.getByTitle('초기화').click();
   await expect(nameInputs(page)).toHaveCount(4);

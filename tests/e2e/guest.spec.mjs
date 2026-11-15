@@ -46,8 +46,8 @@ test('비회원도 모임 정산을 저장하면 자기 익명 계정으로 저�
   await expect(page.locator('.transfer-amount-badge')).toHaveText('10,000원');
 
   await page.locator('.btn-save-bottom').click();
-  await expect.poll(() => db.meetings.length).toBe(1);
-  expect(db.meetings[0].user_id).toBe(GUEST.id);
+  await expect.poll(() => db.golf_meetings.length).toBe(1);
+  expect(db.golf_meetings[0].user_id).toBe(GUEST.id);
   await expect.poll(() => db.current_meeting[0]?.user_id).toBe(GUEST.id);
 });
 

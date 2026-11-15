@@ -76,7 +76,7 @@ npm run test:quiz # 퀴즈게임 실DB 테스트(권한 12개 + 강사 1명, 수
   - `current_round` — 골프: 작업 중인 라운드 (사용자당 1행)
   - `rounds` — 골프: 저장된 라운드 히스토리
   - `current_meeting` — 모임: 작업 중인 모임 (사용자당 1행)
-  - `meetings` — 모임: 저장된 모임 히스토리
+  - `golf_meetings` — 모임: 저장된 모임 히스토리 (김비서의 `meetings` 와 이름이 겹쳐 바꿨다)
   - `game_records` — 게임: 게임별 기록
   - `quiz_quizzes`, `quiz_sessions`, `quiz_participants`, `quiz_responses` — 퀴즈게임 (아래 「퀴즈게임」 절)
 - 로그인은 **구글 OAuth**와 **비회원 입장(Supabase 익명 로그인)** 두 가지입니다. 게임에 있던 이름+비밀번호 로그인은 통합하면서 제거했습니다.
