@@ -79,8 +79,6 @@ function hoursOf(items, date) {
         pop: Number(h.POP ?? 0),
         pcp,
         wet: pty !== 0 || pcp > 0,
-        tmn: h.TMN != null ? Number(h.TMN) : null,
-        tmx: h.TMX != null ? Number(h.TMX) : null,
       };
     });
 }
@@ -114,9 +112,14 @@ function mode(values) {
 
 export function summarizeDay(items, date, fromHour = 0) {
   const all = hoursOf(items, date);
-  // 최저(06시)와 최고(15시) 기온은 남은 시간과 상관없이 그날 값으로 읽는다
-  const tmn = all.find(h => h.tmn != null)?.tmn ?? null;
-  const tmx = all.find(h => h.tmx != null)?.tmx ?? null;
+  // 최저(06시)와 최고(15시) 기온은 남은 시간과 상관없이 그날 값으로 읽는다.
+  // 02시 발표분에서 덧붙인 값은 그 시각의 다른 예보 줄이 없으므로 항목 목록에서 바로 찾는다
+  const extreme = (category) => {
+    const it = items.find(i => i.fcstDate === date && i.category === category);
+    return it ? Number(it.fcstValue) : null;
+  };
+  const tmn = extreme('TMN');
+  const tmx = extreme('TMX');
   const hours = all.filter(h => h.hour >= fromHour);
   if (!hours.length) return { date, empty: true };
 

@@ -95,6 +95,17 @@ describe('실제 표본으로 하루 요약', () => {
     assert.equal(d.tmn, 5);
     assert.equal(d.tmx, 7);
   });
+  test('최저와 최고는 그 시각의 다른 예보 줄이 없어도 읽는다 (02시 발표분에서 덧붙인 값)', () => {
+    const extra = [
+      { category: 'TMN', fcstDate: '20261208', fcstTime: '0600', fcstValue: '-3.0' },
+      { category: 'TMX', fcstDate: '20261208', fcstTime: '1500', fcstValue: '6.0' },
+    ];
+    const d = summarizeDay([...SEOUL, ...extra], '20261208', 21);
+    assert.equal(d.tmn, -3);
+    assert.equal(d.tmx, 6);
+    assert.deepEqual(d.now, { hour: 21, temp: 7 });
+    assert.equal(d.blocks.length, 1);
+  });
   test('대구 내일: 우산 필요, 최대 2mm라 약한 비, 1~2시와 5~23시, 최저 7 최고 8', () => {
     const d = summarizeDay(DAEGU, '20261209', 0);
     assert.equal(d.umbrella, true);
