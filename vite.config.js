@@ -30,9 +30,22 @@ function pomodoroDirIndex() {
   }
 }
 
+// 개발 서버에서 /weather/ 요청을 날씨 앱의 정적 진입 파일로 연결한다.
+function weatherDirIndex() {
+  return {
+    name: 'weather-dir-index',
+    configureServer(server) {
+      server.middlewares.use((req, _res, next) => {
+        if (req.url === '/weather' || req.url === '/weather/') req.url = '/weather/index.html'
+        next()
+      })
+    },
+  }
+}
+
 // https://vite.dev/config/
 export default defineConfig({
-  plugins: [react(), gameDirIndex(), pomodoroDirIndex()],
+  plugins: [react(), gameDirIndex(), pomodoroDirIndex(), weatherDirIndex()],
   // 퀴즈게임은 허브와 같은 React 빌드를 쓰되 /quiz/ 로 따로 열리는 두 번째 페이지다
   build: {
     rolldownOptions: {

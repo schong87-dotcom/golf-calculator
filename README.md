@@ -14,6 +14,7 @@ Supabase 무료 플랜의 프로젝트 개수 제한 때문에 원래 따로 있
   ├─ 모임 정산      React 화면 전환 (같은 페이지 안) — 인원 가변, 항목명 직접 입력
   └─ 재무제표 게임   /game/ 으로 이동
   └─ 이북리더기      /reader/ 로 이동
+  └─ 날씨          /weather/ 로 이동 (로그인 없이도 열림)
 ```
 
 네 앱은 **같은 오리진**에 있습니다. Supabase 세션은 브라우저 localStorage에
@@ -48,6 +49,7 @@ Supabase 프로젝트 ref가 같으니 세션 키(`sb-<ref>-auth-token`)도 자�
 ├── supabase-quiz-schema.sql # 퀴즈게임 테이블 4개, RLS, 수강생 함수
 ├── public/reader/          # 이북리더기 배포본 (TXT·MD·PDF, 쪽 넘김·목차·메모 — 원본은 AI스터디/2026-09-18_이북리더기)
 ├── public/pomodoro/        # 뽀모도로 타이머 배포본. 여기서 직접 고치지 않는다 — 원본은 AI스터디/2026-10-05_뽀모도로타이머, 그 폴더의 scripts/sync-to-hub.mjs 로만 옮긴다
+├── public/weather/         # 날씨 앱 화면 (바닐라 JS). 서버 함수 api/weather.js, 해석 규칙 src/weather/kma.js
 ├── supabase-schema.sql     # 골프·모임 테이블 (current_round, rounds, current_meeting, meetings)
 ├── tests/                  # 단위 테스트(node --test) + tests/e2e/ 브라우저 테스트(Playwright)
 └── vite.config.js          # dev 서버에서 /game/ → /game/index.html 재작성
@@ -123,6 +125,19 @@ curl -X POST "https://api.supabase.com/v1/projects/cgkocnezpitydxrflxom/restore"
   -H "Authorization: Bearer $(security find-generic-password -s 'Supabase CLI' -w)" \
   -H "Content-Type: application/json" -d '{}'
 ```
+
+## 날씨 (/weather/)
+
+서울과 대구에 우산이 필요한지 한 화면에 나란히 보여 준다. 휴대폰 화면 하나로 캡처할 수 있게 촘촘하게 붙였다.
+
+- **자료** : 공공데이터포털 「기상청_단기예보 조회서비스」의 `getVilageFcst`. 서버 함수 `api/weather.js` 가 두 도시를 부르고 요약만 브라우저로 보낸다.
+  격자는 서울시청 60,127, 대구시청 89,91 이다(기상청 격자 변환 공식으로 계산).
+- **인증키** : Vercel 환경변수 `KMA_SERVICE_KEY` (Production). 일반 인증키와 인코딩된 키 어느 쪽을 넣어도 된다.
+  키를 넣거나 바꾼 뒤에는 다시 배포해야 반영된다. 키가 없으면 화면에 그 사유가 뜬다.
+- **우산 판정** : 남은 시간(오늘) 또는 하루(내일) 중 강수형태(PTY)가 있거나 1시간 강수량(PCP)이 있는 시각이 한 번이라도 있으면 「우산 챙기세요」.
+- **빗방울 수** : 그날 가장 많은 1시간 강수량으로 단계를 정한다. 3mm 미만 약한 비(5방울), 3~15mm 보통 비(11), 15~30mm 강한 비(19), 30mm 이상 매우 강한 비(30). 눈이면 눈송이로 그린다.
+- **캐시** : 성공 응답은 CDN 에 10분 둔다(`s-maxage=600`). 단기예보는 하루 8번(2, 5, 8, 11, 14, 17, 20, 23시) 발표하고 발표 10분 뒤부터 조회한다.
+- **테스트** : `tests/weather-kma.test.mjs`, `tests/weather-api.test.mjs`, `tests/e2e/weather.spec.mjs`. 표본은 `tests/fixtures/weather/` 의 2026-12-08 20시 발표 실제 응답이다.
 
 ## 퀴즈게임 (/quiz/)
 

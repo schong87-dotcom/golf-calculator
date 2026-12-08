@@ -1,0 +1,125 @@
+/* 날씨 화면 스타일: 서울과 대구를 한 장에 캡처할 수 있게 촘촘하게 붙인다 */
+:root {
+  color-scheme: light;
+  --page: #edf2f7;
+  --card: #ffffff;
+  --ink: #1d2733;
+  --muted: #66727f;
+  --line: #dde4ec;
+  --rain: #2f6fe4;
+  --rain-deep: #1d4fb8;
+  --rain-bg: #e8f0fe;
+  --dry: #2c7a4b;
+  --dry-bg: #f3f8f2;
+  --sun: #ffb21e;
+  --cloud: #b4bfcb;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  background: var(--page);
+  color: var(--ink);
+  font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Pretendard", "Noto Sans KR", system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  padding: 8px 10px calc(12px + env(safe-area-inset-bottom));
+}
+
+.top { max-width: 560px; margin: 0 auto; }
+.back { display: inline-block; padding: 4px 2px 6px; color: var(--muted); font-size: 14px; text-decoration: none; }
+
+#capture {
+  max-width: 560px;
+  margin: 0 auto;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  padding: 14px 12px 10px;
+}
+
+.head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px; }
+.head h1 { margin: 0; font-size: 19px; letter-spacing: -0.02em; }
+
+.tabs { display: flex; background: #eef2f6; border-radius: 10px; padding: 3px; }
+.tabs button {
+  border: 0; background: transparent; color: var(--muted);
+  font: inherit; font-size: 13px; font-weight: 600;
+  padding: 6px 9px; border-radius: 8px; cursor: pointer; white-space: nowrap;
+}
+.tabs button[aria-selected="true"] { background: #fff; color: var(--ink); box-shadow: 0 1px 3px rgba(20, 40, 70, 0.15); }
+
+.state { padding: 40px 0; text-align: center; color: var(--muted); }
+.state.error { color: var(--ink); }
+.state.error .reason { color: var(--muted); font-size: 13px; word-break: keep-all; }
+.retry { border: 1px solid var(--line); background: #fff; border-radius: 8px; padding: 6px 14px; font: inherit; cursor: pointer; }
+
+/* 두 도시를 붙여서 나란히 */
+.cities { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.city {
+  border-radius: 14px;
+  padding: 10px 8px 10px;
+  text-align: center;
+  background: var(--dry-bg);
+  min-width: 0;
+}
+.city.wet { background: var(--rain-bg); }
+.city h2 { margin: 0; font-size: 18px; letter-spacing: 0.02em; }
+.city p { margin: 0; }
+
+.art { display: block; width: 100%; max-width: 132px; height: 104px; margin: 2px auto 0; overflow: visible; }
+.verdict { font-size: 20px; font-weight: 800; letter-spacing: -0.03em; margin-top: 2px !important; }
+.wet .verdict { color: var(--rain-deep); }
+.dry .verdict { color: var(--dry); }
+.verdict.none { color: var(--muted); font-size: 17px; margin-top: 28px !important; }
+.rain-kind { font-size: 14px; margin-top: 3px !important; }
+.rain-kind b { color: var(--rain-deep); }
+.rain-when { font-size: 14px; font-weight: 700; margin-top: 1px !important; word-break: keep-all; }
+.detail { font-size: 13px; color: var(--muted); margin-top: 3px !important; }
+.detail.pop { margin-top: 1px !important; }
+.temps { font-size: 13px; color: var(--muted); margin-top: 4px !important; }
+.temp-now { color: var(--ink); font-weight: 700; }
+
+/* 우산 그림 */
+.canopy { fill: var(--rain); }
+.rib { fill: none; stroke: var(--rain-deep); stroke-width: 1.6; opacity: 0.55; }
+.tip { stroke: #3a4350; stroke-width: 3; stroke-linecap: round; }
+.handle { fill: none; stroke: #3a4350; stroke-width: 4; stroke-linecap: round; }
+.drop { stroke: #3d8bfd; stroke-width: 2; stroke-linecap: round; }
+[data-level="3"] .drop, [data-level="4"] .drop { stroke: #2a6fe0; stroke-width: 2.3; }
+.flake { fill: #ffffff; stroke: #7aa7e8; stroke-width: 1; }
+.drop, .flake { animation: fall var(--dur) linear var(--delay) infinite; }
+
+@keyframes fall {
+  0% { transform: translateY(0); opacity: 0; }
+  12% { opacity: 1; }
+  88% { opacity: 1; }
+  100% { transform: translateY(var(--fall)); opacity: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .drop, .flake { animation: none; transform: translateY(calc(var(--fall) * var(--p))); }
+}
+
+.sun { fill: var(--sun); }
+.ray { stroke: var(--sun); stroke-width: 4; stroke-linecap: round; }
+.cloud { fill: var(--cloud); }
+.cloud.light { fill: #ffffff; stroke: #c9d2dc; stroke-width: 1.5; }
+
+/* 3시간 묶음 표 */
+.hours { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 13px; table-layout: fixed; }
+.hours th, .hours td { padding: 3px 4px; border-top: 1px solid var(--line); text-align: center; white-space: nowrap; overflow: hidden; }
+.hours thead th { border-top: 0; color: var(--muted); font-weight: 600; font-size: 12px; }
+.hours tbody th { width: 46px; color: var(--muted); font-weight: 600; }
+.hours td.wet { background: var(--rain-bg); color: var(--rain-deep); }
+.hours .ic { margin-right: 3px; }
+.hours small { font-size: 11px; margin-left: 3px; }
+.hours .t { color: var(--muted); margin-left: 5px; }
+
+.source { margin: 8px 2px 0; font-size: 11px; color: var(--muted); text-align: right; }
+
+@media (min-width: 600px) {
+  body { padding-top: 24px; }
+  .art { height: 120px; }
+}

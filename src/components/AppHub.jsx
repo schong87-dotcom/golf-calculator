@@ -64,6 +64,15 @@ export default function AppHub({ username, onSelectGolf, onSelectMeeting, onLogo
             <span className="hub-card-arrow">›</span>
           </a>
 
+          <a className="hub-card hub-card-weather" href="/weather/">
+            <span className="hub-card-icon">☂️</span>
+            <span className="hub-card-body">
+              <span className="hub-card-title">날씨</span>
+              <span className="hub-card-desc">서울과 대구에 우산이 필요한지 한 화면에서 봅니다</span>
+            </span>
+            <span className="hub-card-arrow">›</span>
+          </a>
+
           <a className="hub-card hub-card-quiz" href="/quiz/">
             <span className="hub-card-icon">🙋</span>
             <span className="hub-card-body">
