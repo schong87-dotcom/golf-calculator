@@ -154,6 +154,49 @@ test('최저와 최고 온도는 17px 이상 큰 글씨로 따로 한 줄에, �
   await expect(city(page, 'seoul').locator('.temp-range')).toHaveText('최저 -12° 최고 -10°');
 });
 
+test('맨 위 제목은 「효신1기 날씨 알리미」이고 「우산 필요할까?」는 없다, 휴대폰 폭에서 한 줄', async ({ page }) => {
+  // 탭 글자가 가장 긴 두 자리 날짜까지, 폭이 좁은 휴대폰(375, 360)까지 본다
+  for (const width of [390, 375, 360])
+  for (const [today, tomorrow] of [['20261208', '20261209'], ['20261220', '20261221'], ['20261228', '20261229'], ['20261230', '20261231']]) {
+  await page.setViewportSize({ width, height: 844 });
+  await page.unroute('**/api/weather');
+  await serve(page, { ...REAL, today, tomorrow });
+  await page.goto('/weather/');
+  await expect(page.locator('h1')).toHaveText('효신1기 날씨 알리미');
+  await expect(page.locator('body')).not.toContainText('우산 필요할까');
+  await expect(page.getByRole('tab', { name: /내일/ })).toContainText(`${Number(tomorrow.slice(6))}일`);
+  const m = await page.evaluate(() => {
+    const h1 = document.querySelector('h1');
+    const cap = document.querySelector('#capture').getBoundingClientRect();
+    const r = h1.getBoundingClientRect();
+    const px = parseFloat(getComputedStyle(h1).fontSize);
+    const tabs = [...document.querySelectorAll('.tabs button')].map(b => {
+      const t = b.getBoundingClientRect();
+      return t.left >= cap.left && t.right <= cap.right && b.scrollWidth <= b.clientWidth;
+    });
+    return { lines: Math.round(r.height / (px * 1.25)), inside: r.left >= cap.left && r.right <= cap.right, tabs };
+  });
+  expect(m.lines, `${width} ${today} ${tomorrow}`).toBe(1);
+  expect(m.inside).toBe(true);
+  expect(m.tabs).toEqual([true, true]);
+  }
+});
+
+test('카드 맨 위 서울과 대구 글자는 「우산 챙기세요」보다 한 단계(2~4px) 크다', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await serve(page, REAL);
+  await page.goto('/weather/');
+  for (const tab of [/오늘/, /내일/]) {
+    await page.getByRole('tab', { name: tab }).click();
+    for (const id of ['seoul', 'daegu']) {
+      const [h2, verdict] = await city(page, id).evaluate(sec => ['h2', '.verdict']
+        .map(q => parseFloat(getComputedStyle(sec.querySelector(q)).fontSize)));
+      expect(h2 - verdict).toBeGreaterThanOrEqual(2);
+      expect(h2 - verdict).toBeLessThanOrEqual(4);
+    }
+  }
+});
+
 test('출처와 발표시각을 밝히고, 가운데점과 줄표를 쓰지 않는다', async ({ page }) => {
   await serve(page, REAL);
   await page.goto('/weather/');
