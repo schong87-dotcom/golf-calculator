@@ -80,6 +80,9 @@ body {
 .detail.pop { margin-top: 1px !important; }
 .temps { font-size: 13px; color: var(--muted); margin-top: 4px !important; }
 .temp-now { color: var(--ink); font-weight: 700; }
+/* 최저와 최고 온도는 중요한 정보라 따로 한 줄에 크게 */
+.temp-range { display: block; font-size: 17px; margin-top: 1px; white-space: nowrap; }
+.temp-range b { color: var(--ink); font-weight: 800; }
 
 /* 우산 그림 */
 .canopy { fill: var(--rain); }

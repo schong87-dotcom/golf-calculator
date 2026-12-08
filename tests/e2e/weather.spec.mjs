@@ -116,6 +116,44 @@ test('휴대폰 한 화면(390x844)에 서울과 대구가 나란히, 스크롤 
   expect(clipped).toBe(0);
 });
 
+test('최저와 최고 온도는 17px 이상 큰 글씨로 따로 한 줄에, 휴대폰 폭에서 잘리지 않는다', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  // 20시 발표 표본에는 오늘 최저와 최고가 없으므로 넣는다. 서울은 글자가 가장 긴 경우(영하 두 자리)
+  const longest = structuredClone(REAL);
+  Object.assign(longest.cities[0].days.today, { tmn: -12, tmx: -10 });
+  Object.assign(longest.cities[1].days.today, { tmn: 3, tmx: 12 });
+  await serve(page, longest);
+  await page.goto('/weather/');
+  for (const tab of [/오늘/, /내일/]) {
+    await page.getByRole('tab', { name: tab }).click();
+    for (const id of ['seoul', 'daegu']) {
+      const m = await city(page, id).evaluate(sec => {
+        const r = sec.querySelector('.temp-range');
+        const px = el => parseFloat(getComputedStyle(el).fontSize);
+        const now = sec.querySelector('.temp-now');
+        const rb = r.getBoundingClientRect();
+        const sb = sec.getBoundingClientRect();
+        const lineH = parseFloat(getComputedStyle(r).lineHeight) || px(r) * 1.3;
+        return {
+          size: px(r), detail: px(sec.querySelector('.detail')),
+          lines: Math.round(rb.height / lineH),
+          sameLineAsNow: now ? Math.abs(now.getBoundingClientRect().top - rb.top) < 1 : false,
+          inside: rb.left >= sb.left && rb.right <= sb.right,
+          clipped: r.scrollWidth > r.clientWidth,
+        };
+      });
+      expect(m.size).toBeGreaterThanOrEqual(17);
+      expect(m.size).toBeGreaterThan(m.detail);
+      expect(m.lines).toBe(1);
+      expect(m.sameLineAsNow).toBe(false);
+      expect(m.inside).toBe(true);
+      expect(m.clipped).toBe(false);
+    }
+  }
+  await page.getByRole('tab', { name: /오늘/ }).click();
+  await expect(city(page, 'seoul').locator('.temp-range')).toHaveText('최저 -12° 최고 -10°');
+});
+
 test('출처와 발표시각을 밝히고, 가운데점과 줄표를 쓰지 않는다', async ({ page }) => {
   await serve(page, REAL);
   await page.goto('/weather/');

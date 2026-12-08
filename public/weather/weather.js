@@ -87,7 +87,7 @@ function cityPanel(c, i) {
   const temps = [];
   if (day === 'today' && d.now?.temp != null) temps.push(`<span class="temp-now">${d.now.hour}시 ${d.now.temp}°</span>`);
   if (d.tmn != null || d.tmx != null) {
-    temps.push(`<span class="temp-range">${d.tmn != null ? `최저 ${d.tmn}°` : ''} ${d.tmx != null ? `최고 ${d.tmx}°` : ''}</span>`);
+    temps.push(`<span class="temp-range">${d.tmn != null ? `최저 <b>${d.tmn}°</b>` : ''} ${d.tmx != null ? `최고 <b>${d.tmx}°</b>` : ''}</span>`);
   }
   const info = d.umbrella
     ? `<p class="rain-kind"><b>${esc(kindLabel(d))}</b> ${esc(d.kind === 'rain' ? amount(d.maxPcp) : '')}</p>
