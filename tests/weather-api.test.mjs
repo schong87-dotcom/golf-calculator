@@ -272,6 +272,19 @@ describe('대기질(에어코리아)', () => {
     }
   });
 
+  test('활용신청을 안 한 API 라 403 이 오면 본문의 사유(등록되지 않은 서비스키)를 함께 담는다', async () => {
+    // 2026-12-13 실측: 등록되지 않은 키로 부르면 HTTP 403 과 이 JSON 본문이 온다
+    const body403 = JSON.stringify({ OpenAPI_ServiceResponse: { cmmMsgHeader: { errMsg: 'SERVICE_KEY_IS_NOT_REGISTERED_ERROR', returnAuthMsg: '등록되지 않은 서비스키', returnReasonCode: '30' } } });
+    const res = makeRes();
+    await handler({}, res, { fetch: fakeFetch([], (url) => (isAir(url)
+      ? new Response(body403, { status: 403 })
+      : new Response(BODY[`${new URL(url).searchParams.get('nx')},${new URL(url).searchParams.get('ny')}`], { status: 200 }))), now: NOW });
+    assert.equal(res.result.code, 200);
+    assert.equal(res.result.body.air.ok, false);
+    assert.match(res.result.body.air.error, /HTTP 403/);
+    assert.match(res.result.body.air.error, /등록되지 않은 서비스키/);
+  });
+
   test('대구만 실패하면 서울 대기질은 그대로 나온다', async () => {
     const res = makeRes();
     await handler({}, res, { fetch: fakeFetch([], (url) => {

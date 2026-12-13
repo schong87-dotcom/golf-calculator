@@ -55,8 +55,14 @@ async function fetchItems(fetchImpl, key, city, base) {
 
 async function fetchList(fetchImpl, url) {
   const res = await fetchImpl(url, { signal: AbortSignal.timeout(8000) });
-  if (!res.ok) throw new Error(`HTTP ${res.status}`);
-  return itemsOf(await res.text());
+  const text = await res.text();
+  if (!res.ok) {
+    // 활용신청을 안 한 API 는 403 과 함께 본문에 「등록되지 않은 서비스키」를 준다(2026-12-13 실측). 사유를 함께 남긴다
+    let reason = '';
+    try { itemsOf(text); } catch (e) { reason = e.message; }
+    throw new Error(`HTTP ${res.status}${reason ? ` ${reason}` : ''}`);
+  }
+  return itemsOf(text);
 }
 
 // 두 도시 대기질. 실패는 도시마다 Error 로 남겨 buildAir 가 사유를 담게 하고, 여기서는 절대 던지지 않는다
