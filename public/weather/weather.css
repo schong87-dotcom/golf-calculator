@@ -65,6 +65,9 @@ body {
   text-align: center;
   background: var(--dry-bg);
   min-width: 0;
+  /* 세로로 쌓되 대기질 줄은 맨 아래로 밀어 두 도시의 게이지 높이를 맞춘다 */
+  display: flex;
+  flex-direction: column;
 }
 .city.wet { background: var(--rain-bg); }
 .city h2 { margin: 0; font-size: 22px; letter-spacing: 0.02em; }
@@ -84,7 +87,29 @@ body {
 .temp-now { color: var(--ink); font-weight: 700; }
 /* 최저와 최고 온도는 중요한 정보라 따로 한 줄에 크게 */
 .temp-range { display: block; font-size: 17px; margin-top: 1px; white-space: nowrap; }
+/* 카드가 flex 라 첫 줄 여백이 바깥 여백과 겹치지 않는다. 최저와 최고가 첫 줄일 때 여백을 없애 이전과 같은 높이를 지킨다 */
+.temp-range:first-child { margin-top: 0; }
 .temp-range b { color: var(--ink); font-weight: 800; }
+
+/* 대기질 게이지: 초미세, 미세, 오존을 카드 맨 아래 한 줄에. 원 색은 등급(좋음, 보통, 나쁨, 매우나쁨) */
+.air { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 2px; margin-top: auto; padding-top: 8px; }
+.gauge { min-width: 0; --g: #b4bfcb; --g-soft: #e6ebf0; }
+.gauge[data-grade="1"] { --g: #2b8ee8; --g-soft: #d7e9fb; }
+.gauge[data-grade="2"] { --g: #2f9e55; --g-soft: #d3eedb; }
+.gauge[data-grade="3"] { --g: #ee8a1a; --g-soft: #fde3c4; }
+.gauge[data-grade="4"] { --g: #e0453f; --g-soft: #f8d2d0; }
+.ring { position: relative; width: 100%; max-width: 48px; aspect-ratio: 1; margin: 0 auto; container-type: inline-size; }
+.ring svg { position: absolute; inset: 0; width: 100%; height: 100%; transform: rotate(-90deg); }
+.ring .track, .ring .arc { fill: #fff; stroke-width: 4; }
+.ring .track { stroke: var(--g-soft); }
+.ring .arc { fill: none; stroke: var(--g); stroke-linecap: round; }
+.ring .val { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1; }
+/* 원이 좁아지는 휴대폰(360 폭)에서는 숫자도 원 폭에 맞춰 조금 줄인다 */
+.ring .val b { display: block; font-size: min(13px, 27cqi); font-weight: 800; letter-spacing: -0.03em; }
+.ring .val small { display: block; font-size: 8px; color: var(--muted); margin-top: 2px; }
+.gauge .name, .gauge .grade { white-space: nowrap; letter-spacing: -0.04em; }
+.gauge .name { font-size: 11px; color: var(--muted); margin-top: 3px !important; }
+.gauge .grade { font-size: 11px; font-weight: 800; }
 
 /* 우산 그림 */
 .canopy { fill: var(--rain); }

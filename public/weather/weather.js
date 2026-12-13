@@ -1,4 +1,4 @@
-// 날씨 화면: /api/weather 요약을 받아 서울과 대구의 우산 판정, 빗방울 그림, 3시간 표를 그린다
+// 날씨 화면: /api/weather 요약을 받아 서울과 대구의 우산 판정, 빗방울 그림, 대기질 게이지, 3시간 표를 그린다
 
 const LEVEL_LABEL = ['', '약한 비', '보통 비', '강한 비', '매우 강한 비'];
 // 단계별 빗방울 수와 한 번 떨어지는 시간(초). 비가 셀수록 많고 빠르다
@@ -7,6 +7,12 @@ const DURATION = [0, 1.5, 1.15, 0.85, 0.6];
 const SKY_LABEL = { 1: '맑음', 3: '구름 많음', 4: '흐림' };
 const SKY_ICON = { 1: '☀️', 3: '⛅', 4: '☁️' };
 const WEEK = ['일', '월', '화', '수', '목', '금', '토'];
+// 대기질 게이지 순서와 표시. 등급과 원호 길이는 서버(src/weather/air.js)가 정해 보낸다
+const AIR_SHOW = [
+  { key: 'pm25', name: '초미세', unit: '㎍/㎥', digits: 0 },
+  { key: 'pm10', name: '미세', unit: '㎍/㎥', digits: 0 },
+  { key: 'o3', name: '오존', unit: 'ppm', digits: 3 },
+];
 
 const $ = (sel) => document.querySelector(sel);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -78,11 +84,26 @@ const amount = (mm) => (mm <= 0 ? '' : mm < 1 ? '1mm 미만' : `최대 ${mm}mm`)
 const kindLabel = (d) => (d.kind === 'snow' ? '눈' : d.kind === 'mix' ? '비 또는 눈' : LEVEL_LABEL[d.level]);
 const ranges = (rs) => rs.map((r) => (r.start === r.end ? `${r.start}시` : `${r.start}~${r.end}시`)).join(', ');
 
+// 대기질은 지금 측정한 값이라 오늘 탭에만 둔다
+function airRow(c) {
+  const a = day === 'today' && data.air?.ok ? data.air.cities?.[c.id] : null;
+  if (!a) return '';
+  const gauge = (item) => {
+    const v = a[item.key];
+    const value = v ? v.value.toFixed(item.digits) : '-';
+    return `<div class="gauge" data-item="${item.key}" data-grade="${v ? v.grade : 0}">
+      <div class="ring"><svg viewBox="0 0 48 48" aria-hidden="true"><circle class="track" cx="24" cy="24" r="21"/><circle class="arc" cx="24" cy="24" r="21" pathLength="100" stroke-dasharray="${v ? v.pct : 0} 100"/></svg>
+      <p class="val"><b>${esc(value)}</b><small>${item.unit}</small></p></div>
+      <p class="name">${item.name}</p><p class="grade">${v ? esc(v.label) : '-'}</p></div>`;
+  };
+  return `<div class="air" aria-label="대기질">${AIR_SHOW.map(gauge).join('')}</div>`;
+}
+
 function cityPanel(c, i) {
   const d = c.days[day];
   if (!d || d.empty) {
     return `<section class="city" data-city="${esc(c.id)}"><h2>${esc(c.name)}</h2>
-      <p class="verdict none">오늘 예보 끝</p><p class="detail">내일 탭을 보세요</p></section>`;
+      <p class="verdict none">오늘 예보 끝</p><p class="detail">내일 탭을 보세요</p>${airRow(c)}</section>`;
   }
   const temps = [];
   if (day === 'today' && d.now?.temp != null) temps.push(`<span class="temp-now">${d.now.hour}시 ${d.now.temp}°</span>`);
@@ -100,6 +121,7 @@ function cityPanel(c, i) {
     ${info}
     ${d.umbrella ? `<p class="detail pop">강수확률 ${d.maxPop}%</p>` : ''}
     <p class="temps">${temps.join(' ')}</p>
+    ${airRow(c)}
   </section>`;
 }
 
@@ -132,7 +154,11 @@ function render() {
   const t = new Date(new Date(data.generatedAt).getTime() + 9 * 3600 * 1000);
   const hm = `${String(t.getUTCHours()).padStart(2, '0')}:${String(t.getUTCMinutes()).padStart(2, '0')}`;
   const b = data.base;
-  $('.source').textContent = `기상청 단기예보, ${+b.date.slice(4, 6)}월 ${+b.date.slice(6, 8)}일 ${+b.time.slice(0, 2)}시 발표, ${hm} 기준`;
+  const lines = [`기상청 단기예보, ${+b.date.slice(4, 6)}월 ${+b.date.slice(6, 8)}일 ${+b.time.slice(0, 2)}시 발표, ${hm} 기준`];
+  // 에어코리아는 자정을 24:00 으로 적는다
+  if (day === 'today' && data.air?.ok) lines.push(`대기질 에어코리아 ${+data.air.dataTime.slice(11, 13) % 24}시 측정, 도시대기 측정소 평균`);
+  else if (day === 'today' && data.air) lines.push('대기질 정보를 불러오지 못했습니다');
+  $('.source').innerHTML = lines.map(esc).join('<br>');
 }
 
 function showError(message) {

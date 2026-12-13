@@ -3,6 +3,7 @@ import { test, expect } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { mockSupabase, seedSession } from './fake-supabase.mjs';
 import { buildForecast } from '../../src/weather/kma.js';
+import { buildAir } from '../../src/weather/air.js';
 
 const items = (name) => JSON.parse(readFileSync(new URL(`../fixtures/weather/${name}`, import.meta.url), 'utf8'))
   .response.body.items.item;
@@ -211,4 +212,153 @@ test('서버가 실패하면 빈 화면 대신 사유를 보여 준다', async (
   await page.goto('/weather/');
   await expect(page.locator('.error')).toContainText('날씨를 불러오지 못했습니다');
   await expect(page.locator('.error')).toContainText('등록되지 않은 서비스키');
+});
+
+// 대기질(에어코리아) 합성 값. 서울은 사용자가 보여 준 그림과 같은 값, 대구는 매우나쁨, 나쁨, 보통
+const st = (pm25, pm10, o3) => ({ stationName: '가', mangName: '도시대기', dataTime: '2026-12-08 21:00', pm25Value: String(pm25), pm10Value: String(pm10), o3Value: String(o3) });
+const AIR = buildAir({ seoul: [st(21, 29, '0.010')], daegu: [st(80, 95, '0.040')] });
+const withAir = (body, air = AIR) => ({ ...structuredClone(body), air });
+const gauges = (page, id) => city(page, id).locator('.air .gauge');
+
+// 게이지를 넣기 전(커밋 3f681db) 390x844 에서 잰 위치와 크기 [x, y, 너비, 높이]
+const BEFORE = {
+  h2: { seoul: [31, 138, 153, 28], daegu: [206, 138, 153, 28] },
+  art: { seoul: [41.5, 168, 132, 104], daegu: [216.5, 168, 132, 104] },
+  verdict: { seoul: [31, 274, 153, 25], daegu: [206, 274, 153, 25] },
+  tomorrowTemps: { seoul: [31, 361, 153, 21], daegu: [206, 361, 153, 21] },
+  tomorrowCapture: [10, 36, 370, 645],
+};
+const boxOf = (loc) => loc.evaluate(el => { const r = el.getBoundingClientRect(); return [r.x, r.y, r.width, r.height]; });
+const expectBox = (got, want, what) => got.forEach((v, i) => expect(Math.abs(v - want[i]), `${what} ${got} vs ${want}`).toBeLessThanOrEqual(0.5));
+
+test('오늘 탭: 서울과 대구 카드마다 초미세, 미세, 오존 원형 게이지가 이 순서로 값, 단위, 등급을 보여 준다', async ({ page }) => {
+  await serve(page, withAir(REAL));
+  await page.goto('/weather/');
+  const want = {
+    seoul: { values: ['21', '29', '0.010'], grades: ['보통', '좋음', '좋음'] },
+    daegu: { values: ['80', '95', '0.040'], grades: ['매우나쁨', '나쁨', '보통'] },
+  };
+  for (const id of ['seoul', 'daegu']) {
+    await expect(gauges(page, id)).toHaveCount(3);
+    expect(await gauges(page, id).evaluateAll(gs => gs.map(g => g.dataset.item))).toEqual(['pm25', 'pm10', 'o3']);
+    await expect(gauges(page, id).locator('.name')).toHaveText(['초미세', '미세', '오존']);
+    await expect(gauges(page, id).locator('.val b')).toHaveText(want[id].values);
+    await expect(gauges(page, id).locator('.val small')).toHaveText(['㎍/㎥', '㎍/㎥', 'ppm']);
+    await expect(gauges(page, id).locator('.grade')).toHaveText(want[id].grades);
+    await expect(gauges(page, id).locator('svg circle.arc')).toHaveCount(3);
+  }
+  expect(await page.locator('body').innerText()).not.toMatch(/[·—]/);
+});
+
+test('등급마다 원 색이 다르고, 값이 클수록 원호가 길다', async ({ page }) => {
+  await serve(page, withAir(REAL));
+  await page.goto('/weather/');
+  const arc = (id, item) => city(page, id).locator(`.gauge[data-item="${item}"] circle.arc`);
+  const color = (loc) => loc.evaluate(el => getComputedStyle(el).stroke);
+  const colors = [await color(arc('seoul', 'pm10')), await color(arc('seoul', 'pm25')), await color(arc('daegu', 'pm10')), await color(arc('daegu', 'pm25'))];
+  expect(new Set(colors).size, colors.join(' ')).toBe(4); // 좋음, 보통, 나쁨, 매우나쁨
+  const len = async (loc) => parseFloat((await loc.getAttribute('stroke-dasharray')).split(' ')[0]);
+  expect(await len(arc('daegu', 'pm25'))).toBeGreaterThan(await len(arc('seoul', 'pm25')));
+  expect(await len(arc('daegu', 'pm10'))).toBeGreaterThan(await len(arc('seoul', 'pm10')));
+  expect(await len(arc('daegu', 'o3'))).toBeGreaterThan(await len(arc('seoul', 'o3')));
+});
+
+test('내일 탭에는 게이지가 없다(지금 측정한 값이라서), 오늘 탭으로 돌아오면 다시 보인다', async ({ page }) => {
+  await serve(page, withAir(REAL));
+  await page.goto('/weather/');
+  await page.getByRole('tab', { name: /내일/ }).click();
+  await expect(page.locator('.air')).toHaveCount(0);
+  await page.getByRole('tab', { name: /오늘/ }).click();
+  await expect(page.locator('.air')).toHaveCount(2);
+});
+
+test('대기질을 못 불러오면 게이지만 빠지고 날씨는 그대로, 한 도시만 실패하면 그 도시만 빠진다', async ({ page }) => {
+  await serve(page, withAir(REAL, { ok: false, error: 'SERVICE_KEY_IS_NOT_REGISTERED_ERROR' }));
+  await page.goto('/weather/');
+  await expect(city(page, 'seoul').locator('.verdict')).toHaveText('우산 필요 없음');
+  await expect(page.locator('.air')).toHaveCount(0);
+  await expect(page.locator('.source')).toContainText('대기질 정보를 불러오지 못했습니다');
+
+  await page.unroute('**/api/weather');
+  const half = structuredClone(AIR);
+  half.cities.daegu = null;
+  await serve(page, withAir(REAL, half));
+  await page.goto('/weather/');
+  await expect(gauges(page, 'seoul')).toHaveCount(3);
+  await expect(city(page, 'daegu').locator('.air')).toHaveCount(0);
+  await expect(city(page, 'daegu').locator('.verdict')).toHaveText('우산 필요 없음');
+});
+
+test('게이지를 넣어도 기존 그림 크기와 위치는 그대로다(390x844)', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await serve(page, withAir(REAL));
+  await page.goto('/weather/');
+  await expect(page.locator('.air')).toHaveCount(2);
+  for (const id of ['seoul', 'daegu']) {
+    expectBox(await boxOf(city(page, id).locator('h2')), BEFORE.h2[id], `${id} 도시 이름`);
+    expectBox(await boxOf(city(page, id).locator('svg.art')), BEFORE.art[id], `${id} 그림`);
+    expectBox(await boxOf(city(page, id).locator('.verdict')), BEFORE.verdict[id], `${id} 판정`);
+  }
+  await page.getByRole('tab', { name: /내일/ }).click();
+  for (const id of ['seoul', 'daegu']) {
+    expectBox(await boxOf(city(page, id).locator('svg.art')), BEFORE.art[id], `${id} 내일 그림`);
+    expectBox(await boxOf(city(page, id).locator('.temps')), BEFORE.tomorrowTemps[id], `${id} 내일 기온`);
+  }
+  expectBox(await boxOf(page.locator('#capture')), BEFORE.tomorrowCapture, '내일 캡처 영역');
+});
+
+test('휴대폰 폭(390, 375, 360)에서 게이지가 카드 안에 들어가고 글자가 잘리거나 겹치지 않는다, 두 도시 게이지 줄은 같은 높이', async ({ page }) => {
+  // 가장 빡빡한 경우: 서울은 비 오는 카드(줄이 많음), 대구는 맑은 카드, 숫자는 네 자리와 오존 0.188
+  const body = structuredClone(REAL);
+  body.cities[0].days.today = structuredClone(body.cities[0].days.tomorrow);
+  Object.assign(body.cities[1].days.today, { tmn: -12, tmx: -10 });
+  const wide = buildAir({ seoul: [st(188, 1088, '0.188')], daegu: [st(5, 8, '0.002')] });
+  for (const width of [390, 375, 360]) {
+    await page.setViewportSize({ width, height: 844 });
+    await page.unroute('**/api/weather');
+    await serve(page, withAir(body, wide));
+    await page.goto('/weather/');
+    await expect(page.locator('.air')).toHaveCount(2);
+    const m = await page.evaluate(() => {
+      const out = { problems: [], airTops: [] };
+      for (const sec of document.querySelectorAll('section.city')) {
+        const card = sec.getBoundingClientRect();
+        out.airTops.push(sec.querySelector('.air').getBoundingClientRect().top);
+        const gs = [...sec.querySelectorAll('.gauge')];
+        gs.forEach((g, i) => {
+          const r = g.getBoundingClientRect();
+          if (r.left < card.left - 0.5 || r.right > card.right + 0.5 || r.bottom > card.bottom + 0.5) out.problems.push(`${sec.dataset.city} ${g.dataset.item} 카드 밖`);
+          if (i > 0 && gs[i - 1].getBoundingClientRect().right > r.left + 0.5) out.problems.push(`${sec.dataset.city} ${g.dataset.item} 옆과 겹침`);
+          const ring = g.querySelector('.ring').getBoundingClientRect();
+          if (Math.abs(ring.width - ring.height) > 0.5) out.problems.push(`${g.dataset.item} 원이 찌그러짐`);
+          const num = g.querySelector('.val b').getBoundingClientRect();
+          if (num.width > ring.width - 8) out.problems.push(`${sec.dataset.city} ${g.dataset.item} 숫자가 원 테두리에 닿음 ${num.width} ${ring.width}`);
+          for (const q of ['.val b', '.val small', '.name', '.grade']) {
+            const el = g.querySelector(q);
+            if (el.scrollWidth > el.clientWidth) out.problems.push(`${sec.dataset.city} ${g.dataset.item} ${q} 잘림`);
+            const t = el.getBoundingClientRect();
+            if (t.left < r.left - 0.5 || t.right > r.right + 0.5) out.problems.push(`${sec.dataset.city} ${g.dataset.item} ${q} 칸 밖`);
+          }
+        });
+      }
+      out.over = document.documentElement.scrollWidth - document.documentElement.clientWidth;
+      const cap = document.querySelector('#capture').getBoundingClientRect();
+      out.capBottom = cap.bottom;
+      return out;
+    });
+    expect(m.problems, `${width}`).toEqual([]);
+    expect(m.over, `${width}`).toBeLessThanOrEqual(0);
+    expect(Math.abs(m.airTops[0] - m.airTops[1]), `${width} 게이지 줄 높이`).toBeLessThan(1);
+    if (width === 390) expect(m.capBottom).toBeLessThanOrEqual(844); // 시간대 표 8줄까지 있어도 캡처 영역 전체가 한 화면
+  }
+  await expect(gauges(page, 'seoul').locator('.val b')).toHaveText(['188', '1088', '0.188']);
+  await expect(gauges(page, 'seoul').locator('.grade')).toHaveText(['매우나쁨', '매우나쁨', '매우나쁨']);
+});
+
+test('출처 줄에 대기질은 에어코리아 몇 시 측정인지 밝힌다', async ({ page }) => {
+  await serve(page, withAir(REAL));
+  await page.goto('/weather/');
+  await expect(page.locator('.source')).toContainText('기상청 단기예보');
+  await expect(page.locator('.source')).toContainText('대기질 에어코리아 21시 측정');
+  await expect(page.locator('.source')).toContainText('측정소 평균');
 });
