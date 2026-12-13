@@ -7,6 +7,9 @@
     }
   ],
   "functions": {
+    "api/weather.js": {
+      "regions": ["icn1"]
+    },
     "api/pomodoro-alarm-send.js": {
       "experimentalTriggers": [
         { "type": "queue/v2beta", "topic": "pomodoro-alarm", "retryAfterSeconds": 5 }

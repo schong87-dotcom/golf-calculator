@@ -321,3 +321,11 @@ describe('대기질(에어코리아)', () => {
     assert.equal(res.result.headers['cache-control'], 'no-store');
   });
 });
+
+describe('Vercel 설정', () => {
+  // 함수가 기본값 iad1(미국 동부)에서 돌면 공공데이터포털(한국)까지 오가는 데만 몇 초가 들어 에어코리아가 8초 제한을 넘겼다
+  test('날씨 함수는 공공데이터포털과 가까운 서울(icn1)에서 돈다', () => {
+    const config = JSON.parse(readFileSync(new URL('../vercel.json', import.meta.url), 'utf8'));
+    assert.deepEqual(config.functions?.['api/weather.js']?.regions, ['icn1']);
+  });
+});
