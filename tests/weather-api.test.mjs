@@ -296,4 +296,28 @@ describe('대기질(에어코리아)', () => {
     assert.equal(res.result.body.air.cities.daegu, null);
     assert.equal(res.result.body.air.cities.seoul.pm25.value, 21);
   });
+
+  // 2026-12-14 운영에서 에어코리아가 8초를 넘겨 실패한 응답이 성공 응답처럼 CDN 에 10분(+10분) 남아 화면에 「불러오지 못했습니다」가 계속 떴다
+  test('대기질이 실패하면 응답을 CDN 에 캐시하지 않아 다음 요청이 다시 불러온다', async () => {
+    const timeout = () => { throw new DOMException('The operation was aborted due to timeout', 'TimeoutError'); };
+    const res = makeRes();
+    await handler({}, res, { fetch: fakeFetch([], (url) => (isAir(url)
+      ? timeout()
+      : new Response(BODY[`${new URL(url).searchParams.get('nx')},${new URL(url).searchParams.get('ny')}`], { status: 200 }))), now: NOW });
+    assert.equal(res.result.code, 200);
+    assert.equal(res.result.body.air.ok, false);
+    assert.match(res.result.body.air.error, /timeout/);
+    assert.equal(res.result.headers['cache-control'], 'no-store');
+  });
+
+  test('한 도시만 실패해도 캐시하지 않는다', async () => {
+    const res = makeRes();
+    await handler({}, res, { fetch: fakeFetch([], (url) => {
+      const u = new URL(url);
+      if (isAir(url)) return u.searchParams.get('sidoName') === '대구' ? new Response('busy', { status: 500 }) : new Response(airBody('서울'), { status: 200 });
+      return new Response(BODY[`${u.searchParams.get('nx')},${u.searchParams.get('ny')}`], { status: 200 });
+    }), now: NOW });
+    assert.equal(res.result.body.air.cities.daegu, null);
+    assert.equal(res.result.headers['cache-control'], 'no-store');
+  });
 });

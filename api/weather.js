@@ -114,8 +114,11 @@ export default async function handler(_request, response, deps = {}) {
       const items = await fetchItems(fetchImpl, key, city, base);
       return [city.id, await fillTodayExtremes(fetchImpl, key, city, base, today, items)];
     }));
-    response.setHeader('Cache-Control', 'public, s-maxage=600, stale-while-revalidate=600');
-    return response.status(200).json({ ...buildForecast(Object.fromEntries(lists), now, base), air: await air });
+    const airResult = await air;
+    // 대기질이 한 도시라도 실패한 응답은 캐시하지 않는다. 캐시하면 실패 화면이 10분(+10분) 동안 그대로 남는다
+    const airComplete = airResult.ok && Object.values(airResult.cities).every(Boolean);
+    response.setHeader('Cache-Control', airComplete ? 'public, s-maxage=600, stale-while-revalidate=600' : 'no-store');
+    return response.status(200).json({ ...buildForecast(Object.fromEntries(lists), now, base), air: airResult });
   } catch (e) {
     response.setHeader('Cache-Control', 'no-store');
     return response.status(502).json({ ok: false, error: `기상청 응답 오류: ${e?.message || e}` });
